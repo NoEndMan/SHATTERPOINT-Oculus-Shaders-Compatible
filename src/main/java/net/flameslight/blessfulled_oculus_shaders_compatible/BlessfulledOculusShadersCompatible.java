@@ -30,6 +30,6 @@ public class BlessfulledOculusShadersCompatible {
         }
 
         ModEntities.ENTITY_TYPES.register(context.getModEventBus());
-        context.registerConfig(ModConfig.Type.CLIENT, ClientConfig.CLIENT_SPEC);
+        context.registerConfig(ModConfig.Type.CLIENT, ClientConfig.CLIENT_SPEC, ClientConfig.FILE_NAME);
     }
 }

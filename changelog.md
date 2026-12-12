@@ -16,4 +16,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The mod now requires Shatterpoint 0.1 or newer instead of Blessfulled.
 - Popups now follow Shatterpoint's popup settings. A changed setting applies from the next popup.
 - Popups are lighter to draw, so fights with many popups cost less performance.
+- The config file is now named `shatterpoint_oculus_shaders_compatible-client.toml`.
 

@@ -4,9 +4,12 @@ import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.fml.config.ModConfig;
 
 /**
- * The mod's client config (config/blessfulled_shader_combability-client.toml). Its only option is isDebugMod.
+ * The mod's client config (config/shatterpoint_oculus_shaders_compatible-client.toml). Its only option is isDebugMod.
  */
 public class ClientConfig {
+    /** Name of the generated config file, inside the config folder. */
+    public static final String FILE_NAME = "shatterpoint_oculus_shaders_compatible-client.toml";
+
     /** Default of isDebugMod. */
     public static final boolean DEFAULT_DEBUG_MOD = false;
 

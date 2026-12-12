@@ -29,7 +29,7 @@ minecraft {
             property 'forge.logging.markers', 'REGISTRIES'
             property 'forge.logging.console.level', 'debug'
 
-            // Blessfulled's refmap uses SRG names: remap it so its mixins apply in the dev client.
+            // Shatterpoint's refmap uses SRG names: remap it so its mixins apply in the dev client.
             property 'mixin.env.remapRefMap', 'true'
             property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
 
@@ -46,7 +46,7 @@ minecraft {
 }
 
 repositories {
-    // CurseForge mods as Maven artifacts (Blessfulled, Oculus).
+    // CurseForge mods as Maven artifacts (Shatterpoint, Oculus).
     maven {
         url "https://cursemaven.com"
         content { includeGroup "curse.maven" }
@@ -58,8 +58,10 @@ dependencies {
 
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
-    // Blessfulled: required, compiled against and present in dev runs.
-    implementation fg.deobf("curse.maven:blessfulled-1182590:${blessfulled_file_id}")
+    // Shatterpoint: required, compiled against and present in dev runs.
+    implementation fg.deobf("curse.maven:shatterpoint-1182590:${shatterpoint_file_id}")
+    // Shatterpoint nests MixinExtras in its jar. fg.deobf can't expose nested jars, so dev runs get it directly. Not shipped.
+    runtimeOnly "io.github.llamalad7:mixinextras-forge:0.5.4"
     // Oculus: required at runtime (mods.toml). Compile only here, so dev runs need Oculus and its renderer added to start.
     compileOnly fg.deobf("curse.maven:oculus-581495:6020952")
 }
@@ -76,7 +78,7 @@ tasks.named('processResources', ProcessResources).configure {
             loader_version_range: loader_version_range,
             mod_id: mod_id, mod_name: mod_name, mod_license: mod_license, mod_version: mod_version,
             mod_authors: mod_authors, mod_description: mod_description,
-            blessfulled_version_range: blessfulled_version_range,
+            shatterpoint_version_range: shatterpoint_version_range,
     ]
     inputs.properties replaceProperties
 

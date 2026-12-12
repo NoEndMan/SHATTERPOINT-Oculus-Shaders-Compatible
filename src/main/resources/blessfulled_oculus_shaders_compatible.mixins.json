@@ -9,6 +9,7 @@
   },
   "mixins": [],
   "client": [
+    "DamagePopupParticleAccessor",
     "DamagePopupParticleMixin",
     "ParticleAccessor"
   ],

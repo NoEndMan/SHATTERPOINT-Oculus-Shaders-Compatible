@@ -4,6 +4,7 @@ import net.flameslight.blessfulled_oculus_shaders_compatible.handlers.PopupTrack
 import net.minecraft.client.gui.Font;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.Style;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundAddEntityPacket;
@@ -11,36 +12,46 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
-import org.aqutheseal.blessfulled.BSClientConfig;
-import org.aqutheseal.blessfulled.particle.DamagePopupParticle;
-import org.aqutheseal.blessfulled.util.BSColor;
+import org.celestialworkshop.shatterpoint.Shatterpoint;
+import org.celestialworkshop.shatterpoint.client.popup.DamagePopupParticle;
+import org.celestialworkshop.shatterpoint.config.SPClientConfig;
 
 import javax.annotation.Nullable;
 import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.util.Locale;
 
 /**
- * Client side only entity that wraps one Blessfulled damage popup particle, so the popup is drawn through the entity render path.
+ * Client side only entity that wraps one Shatterpoint damage popup particle, so the popup is drawn through the entity render path.
  * <p>
  * Holds a direct reference to its particle and a render cache built once at spawn: the particle's damage, word and color are
- * final, so the texts, their widths and the colors never need to be rebuilt per frame. Only the number is rebuilt, if Blessfulled's
- * decimal format setting changes while the popup lives.
+ * final, and a popup lives for less than a second, so the texts, their positions and Shatterpoint's scale and font settings are
+ * never read again per frame. A changed setting applies from the next popup.
  */
 public class DamagePopupEntity extends Entity {
-    private static final int WHITE = new BSColor(255, 255, 255, 255).asNum();
-    private static final int WHITE_OUTLINE = new BSColor(255, 255, 255, 255).shadeWithBlueShift(0.4F, 0.2F).asNum();
+    /** Size of the word relative to the damage number, same as Shatterpoint's. */
+    public static final float WORD_SCALE = 0.65F;
+
+    // Same format as Shatterpoint's. Not thread safe, but popups are only built on the client thread.
+    private static final DecimalFormat DAMAGE_NUMBER_FORMAT = new DecimalFormat("0.#", DecimalFormatSymbols.getInstance(Locale.ROOT));
+    private static final Style SHATTERPOINT_FONT = Style.EMPTY.withFont(Shatterpoint.id("minecraft_ten"));
+
+    // One text line above the damage number. Shatterpoint's own font is drawn 4 damage number pixels higher, converted here to word pixels.
+    private static final float WORD_Y = -9F;
+    private static final float WORD_Y_SHATTERPOINT_FONT = WORD_Y - 4F / WORD_SCALE;
 
     @Nullable
     private DamagePopupParticle particle;
+    private float halfScale;
 
-    private FormattedCharSequence numberText = FormattedCharSequence.EMPTY;
-    private float numberHalfWidth;
-    private int numberColor;
-    private int numberOutlineColor;
+    private FormattedCharSequence damageNumberText = FormattedCharSequence.EMPTY;
+    private float damageNumberX;
+    private int damageNumberColor;
+
     @Nullable
-    private String formatUsed;
-
-    private FormattedCharSequence wordText = FormattedCharSequence.EMPTY;
-    private float wordHalfWidth;
+    private FormattedCharSequence wordText;
+    private float wordX;
+    private float wordY;
 
     /**
      * Builds an empty popup entity. Without a particle it discards itself on its first tick.
@@ -57,37 +68,30 @@ public class DamagePopupEntity extends Entity {
     }
 
     /**
-     * Sets the wrapped particle and builds the render cache from it.
+     * Sets the wrapped particle and builds the render cache.
      *
-     * @param particle the wrapped particle
-     * @param font     the font used to measure the texts
+     * @param particle          the wrapped particle
+     * @param damage            the popup damage
+     * @param damageNumberColor the damage number color as ARGB
+     * @param word              the popup word, null if its damage type has none
+     * @param font              the font used to measure the texts
      */
-    public void wrap(DamagePopupParticle particle, Font font) {
+    public void wrap(DamagePopupParticle particle, float damage, int damageNumberColor, @Nullable String word, Font font) {
         this.particle = particle;
-        numberColor = particle.uniqueColor.asNum();
-        numberOutlineColor = particle.uniqueColor.shadeWithBlueShift(0.4F, 0.2F).asNum();
-        Component word = Component.literal(particle.onomatopoeia);
-        wordText = word.getVisualOrderText();
-        wordHalfWidth = font.width(word) / 2F;
-        updateNumberText(font);
-    }
+        this.damageNumberColor = damageNumberColor;
+        halfScale = SPClientConfig.POPUP_SCALE.get().floatValue() * 0.5F;
 
-    /**
-     * Re-formats the number if Blessfulled's decimal format setting changed since it was formatted. A reference compare, so it
-     * costs nothing while the setting is unchanged.
-     *
-     * @param font the font used to measure the number
-     */
-    public void updateNumberText(Font font) {
-        String format = BSClientConfig.damageDecimalFormat;
-        if (format == formatUsed || particle == null) {
-            return;
+        boolean useDefaultFont = SPClientConfig.USE_DEFAULT_FONT.get();
+        Style style = useDefaultFont ? Style.EMPTY : SHATTERPOINT_FONT;
+
+        damageNumberText = Component.literal(DAMAGE_NUMBER_FORMAT.format(damage)).setStyle(style).getVisualOrderText();
+        damageNumberX = font.width(damageNumberText) * -0.5F;
+
+        if (word != null) {
+            wordText = Component.literal(word).setStyle(style).getVisualOrderText();
+            wordX = font.width(wordText) * -0.5F;
+            wordY = useDefaultFont ? WORD_Y : WORD_Y_SHATTERPOINT_FONT;
         }
-        formatUsed = format;
-        String number = format == null ? Float.toString(particle.damage) : new DecimalFormat(format).format(particle.damage);
-        Component numberComponent = Component.literal(number);
-        numberText = numberComponent.getVisualOrderText();
-        numberHalfWidth = font.width(numberComponent) / 2F;
     }
 
     /**
@@ -101,21 +105,30 @@ public class DamagePopupEntity extends Entity {
     }
 
     /**
-     * Gets the cached damage number text.
+     * Gets half of Shatterpoint's popup scale setting, the factor its size animation is multiplied by.
      *
-     * @return the number text
+     * @return half the popup scale
      */
-    public FormattedCharSequence getNumberText() {
-        return numberText;
+    public float getHalfScale() {
+        return halfScale;
     }
 
     /**
-     * Gets half the width of the damage number.
+     * Gets the cached damage number text.
      *
-     * @return the half width in font pixels
+     * @return the damage number text
      */
-    public float getNumberHalfWidth() {
-        return numberHalfWidth;
+    public FormattedCharSequence getDamageNumberText() {
+        return damageNumberText;
+    }
+
+    /**
+     * Gets the x that centers the damage number.
+     *
+     * @return the x in damage number pixels
+     */
+    public float getDamageNumberX() {
+        return damageNumberX;
     }
 
     /**
@@ -123,53 +136,36 @@ public class DamagePopupEntity extends Entity {
      *
      * @return the color as ARGB
      */
-    public int getNumberColor() {
-        return numberColor;
+    public int getDamageNumberColor() {
+        return damageNumberColor;
     }
 
     /**
-     * Gets the damage number outline color.
+     * Gets the cached word text.
      *
-     * @return the outline color as ARGB
+     * @return the word text, null if the popup has no word
      */
-    public int getNumberOutlineColor() {
-        return numberOutlineColor;
-    }
-
-    /**
-     * Gets the cached onomatopoeia text.
-     *
-     * @return the word text
-     */
+    @Nullable
     public FormattedCharSequence getWordText() {
         return wordText;
     }
 
     /**
-     * Gets half the width of the onomatopoeia.
+     * Gets the x that centers the word.
      *
-     * @return the half width in font pixels
+     * @return the x in word pixels
      */
-    public float getWordHalfWidth() {
-        return wordHalfWidth;
+    public float getWordX() {
+        return wordX;
     }
 
     /**
-     * Gets the onomatopoeia color, white like Blessfulled's.
+     * Gets the y that puts the word above the damage number.
      *
-     * @return the color as ARGB
+     * @return the y in word pixels
      */
-    public int getWordColor() {
-        return WHITE;
-    }
-
-    /**
-     * Gets the onomatopoeia outline color.
-     *
-     * @return the outline color as ARGB
-     */
-    public int getWordOutlineColor() {
-        return WHITE_OUTLINE;
+    public float getWordY() {
+        return wordY;
     }
 
     /**

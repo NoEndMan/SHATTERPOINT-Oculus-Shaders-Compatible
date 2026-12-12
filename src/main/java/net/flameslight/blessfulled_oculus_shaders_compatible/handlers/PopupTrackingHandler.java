@@ -7,10 +7,12 @@ import net.flameslight.blessfulled_oculus_shaders_compatible.mixins.ParticleAcce
 import net.flameslight.blessfulled_oculus_shaders_compatible.registry.ModEntities;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import org.aqutheseal.blessfulled.particle.DamagePopupParticle;
+import org.celestialworkshop.shatterpoint.client.popup.DamagePopupParticle;
+
+import javax.annotation.Nullable;
 
 /**
- * Spawns, follows and despawns the client side only entities that wrap Blessfulled damage popups.
+ * Spawns, follows and despawns the client side only entities that wrap Shatterpoint damage popups.
  * <p>
  * Client side only. Keeps no collection of popups: the level's entity storage already holds them, and each entity holds a
  * direct reference to its particle.
@@ -23,34 +25,45 @@ public final class PopupTrackingHandler {
 
     /**
      * Spawns the entity that wraps a newly built popup particle, only while a shader pack is in use. Without shaders the
-     * particle draws itself as Blessfulled made it.
+     * particle draws itself as Shatterpoint made it.
      *
-     * @param level    the client level of the particle
-     * @param particle the popup particle
-     * @param x        the spawn x
-     * @param y        the spawn y
-     * @param z        the spawn z
+     * @param level       the client level of the particle
+     * @param particle    the popup particle
+     * @param x           the spawn x
+     * @param y           the spawn y
+     * @param z           the spawn z
+     * @param damage      the popup damage
+     * @param numberColor the damage number color as ARGB
+     * @param word        the popup word, null if its damage type has none
      * @return true if the entity was spawned and now draws the popup
      */
-    public static boolean spawn(ClientLevel level, DamagePopupParticle particle, double x, double y, double z) {
+    public static boolean spawn(ClientLevel level,
+                                DamagePopupParticle particle,
+                                double x,
+                                double y,
+                                double z,
+                                float damage,
+                                int numberColor, @Nullable String word) {
         if (!OculusCompat.isShaderPackInUse()) {
             return false;
         }
 
         try {
             DamagePopupEntity entity = new DamagePopupEntity(ModEntities.CACHED_DAMAGE_POPUP, level);
-            entity.wrap(particle, Minecraft.getInstance().font);
+            entity.wrap(particle, damage, numberColor, word, Minecraft.getInstance().font);
             entity.setPos(x, y, z);
             entity.setOldPosAndRot();
 
             level.putNonPlayerEntity(entity.getId(), entity);
             livePopups++;
 
-            ModLogger.debug("Spawned popup entity {}: damage {}, type {}, lifetime {}, at {} {} {}.",
-                    entity.getId(), particle.damage, particle.popupType, particle.getLifetime(), x, y, z);
+            ModLogger.debug("Spawned popup entity {}: damage {}, word {}, lifetime {}, at {} {} {}.",
+                    entity.getId(), damage, word, particle.getLifetime(), x, y, z);
+
             return true;
         } catch (Exception e) {
             ModLogger.error("Could not spawn the damage popup entity, the popup draws itself instead.", e);
+
             return false;
         }
     }
@@ -66,12 +79,14 @@ public final class PopupTrackingHandler {
         if (particle == null || !particle.isAlive()) {
             ModLogger.debug("Discarded popup entity {}: particle expired.", entity.getId());
             entity.discard();
+
             return;
         }
 
         if (entity.tickCount >= MAX_AGE_TICKS) {
             ModLogger.debug("Discarded popup entity {}: max age reached.", entity.getId());
             entity.discard();
+
             return;
         }
 
@@ -85,9 +100,9 @@ public final class PopupTrackingHandler {
      * level was dropped with its popups without removing them, so only the count and the id counter are reset.
      */
     public static void onLevelEntered() {
-        if (livePopups != 0) {
+        if (livePopups != 0)
             ModLogger.debug("Entered a new level, {} popup entities were dropped with the old one.", livePopups);
-        }
+
         livePopups = 0;
     }
 

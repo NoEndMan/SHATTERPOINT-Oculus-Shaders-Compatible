@@ -24,9 +24,9 @@ description='''${mod_description}'''
     ordering="NONE"
     side="BOTH"
 [[dependencies.${mod_id}]]
-    modId="blessfulled"
+    modId="shatterpoint"
     mandatory=true
-    versionRange="${blessfulled_version_range}"
+    versionRange="${shatterpoint_version_range}"
     ordering="AFTER"
     side="CLIENT"
 [[dependencies.${mod_id}]]

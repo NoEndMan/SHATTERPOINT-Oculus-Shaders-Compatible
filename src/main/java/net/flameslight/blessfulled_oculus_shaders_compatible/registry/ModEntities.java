@@ -16,7 +16,7 @@ public final class ModEntities {
     public static final DeferredRegister<EntityType<?>> ENTITY_TYPES =
             DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, BlessfulledOculusShadersCompatible.MOD_ID);
 
-    /** The client side only entity that wraps a Blessfulled damage popup particle. */
+    /** The client side only entity that wraps a Shatterpoint damage popup particle. */
     public static final RegistryObject<EntityType<DamagePopupEntity>> DAMAGE_POPUP = ENTITY_TYPES.register("damage_popup",
             () -> EntityType.Builder.<DamagePopupEntity>of(DamagePopupEntity::new, MobCategory.MISC)
                     .sized(0.25F, 0.25F)
